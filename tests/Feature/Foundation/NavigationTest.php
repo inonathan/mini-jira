@@ -49,12 +49,12 @@ test('un développeur ne peut pas créer de ticket depuis la barre du haut', fun
     expect($nav['current']['can_create'])->toBeFalse();
 });
 
-test('hors projet, le menu retombe sur le premier projet de la personne', function () {
-    [$project, , , $developer] = projectWithRoles();
+test('hors projet choisi, le menu ne choisit aucun projet à la place de la personne', function () {
+    [, , , $developer] = projectWithRoles();
 
     $nav = navOf($this->actingAs($developer)->get(route('teams.index')));
 
-    expect($nav['current']['project']['key'])->toBe($project->key);
+    expect($nav['current'])->toBeNull()->and($nav['projects'])->toHaveCount(1);
 });
 
 test('le menu n’expose que les projets des équipes de la personne et omet les archivés', function () {
@@ -81,18 +81,42 @@ test('le projet choisi reste le projet courant sur les pages sans projet', funct
 
     $this->actingAs($manager)->get(projectRoute('teams.projects.board', $chosen))->assertOk();
 
-    foreach ([route('projects.index'), route('teams.show', $team), route('teams.roles', $team)] as $url) {
+    foreach ([route('projects.index'), route('teams.index'), route('teams.show', $team), route('teams.members.index', $team), route('teams.roles', $team)] as $url) {
         expect(navOf($this->get($url))['current']['project']['key'])->toBe($chosen->key);
     }
 });
 
-test('dans une autre équipe, le menu prend un projet de cette équipe', function () {
+test('le projet porté par le lien du menu l’emporte sur celui gardé en session', function () {
+    [$first, , $manager] = projectWithRoles();
+    $second = Project::factory()->create(['team_id' => $first->team_id]);
+    $team = Team::query()->findOrFail($first->team_id);
+
+    $this->actingAs($manager)->get(projectRoute('teams.projects.board', $second))->assertOk();
+
+    expect(navOf($this->get(route('teams.members.index', $team).'?project='.$first->key))['current']['project']['key'])->toBe($first->key)
+        ->and(navOf($this->get(route('teams.roles', $team)))['current']['project']['key'])->toBe($first->key);
+});
+
+test('un projet réclamé par le lien mais d’une autre équipe est ignoré', function () {
     [$project, , $manager] = projectWithRoles();
     $otherTeam = Team::factory()->create();
     $otherTeam->addMember($manager, TeamRole::Developer);
     $other = Project::factory()->for($otherTeam)->create();
 
+    $nav = navOf($this->actingAs($manager)->get(route('teams.show', Team::query()->findOrFail($project->team_id)).'?project='.$other->key));
+
+    expect($nav['current']['project'])->toBeNull();
+});
+
+test('dans une autre équipe, le menu n’affiche aucun projet tant qu’il n’est pas choisi', function () {
+    [$project, , $manager] = projectWithRoles();
+    $otherTeam = Team::factory()->create();
+    $otherTeam->addMember($manager, TeamRole::Developer);
+    Project::factory()->for($otherTeam)->create();
+
     $this->actingAs($manager)->get(projectRoute('teams.projects.board', $project))->assertOk();
 
-    expect(navOf($this->get(route('teams.show', $otherTeam)))['current']['project']['key'])->toBe($other->key);
+    $nav = navOf($this->get(route('teams.show', $otherTeam)));
+
+    expect($nav['current']['project'])->toBeNull()->and($nav['current']['team']['slug'])->toBe($otherTeam->slug);
 });

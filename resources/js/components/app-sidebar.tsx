@@ -1,28 +1,30 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     FolderOpen,
+    Flag,
     LayoutGrid,
     type LucideIcon,
-    Flag,
     Rows3,
     ShieldCheck,
     Tag,
     User,
     Users,
+    UsersRound,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { Sidebar } from '@/components/ui/sidebar';
 import { UserCard } from '@/components/user-card';
+import { withProject } from '@/lib/nav';
 import { cn } from '@/lib/utils';
-import { index as projectsIndex } from '@/routes/projects';
+import { edit as editProfile } from '@/routes/profile';
 import {
     index as teamsIndex,
     roles as teamRoles,
     show as showTeam,
 } from '@/routes/teams';
+import { index as membersIndex } from '@/routes/teams/members';
 import { board, settings, show as showProject } from '@/routes/teams/projects';
 import { index as sprintsIndex } from '@/routes/teams/projects/sprints';
-import { edit as editProfile } from '@/routes/profile';
 
 type Item = {
     title: string;
@@ -32,6 +34,8 @@ type Item = {
     match: string[];
     exact?: boolean;
 };
+
+type Group = { label?: string; items: Item[] };
 
 function pathOf(url: string): string {
     return url.split('?')[0];
@@ -45,12 +49,53 @@ export function AppSidebar() {
     const team = current?.team.slug ?? null;
     const path = pathOf(page.url);
 
-    const items: Item[] = [];
+    const groups: Group[] = [
+        {
+            items: [
+                {
+                    title: 'Équipes',
+                    href: teamsIndex.url(),
+                    icon: UsersRound,
+                    match: [teamsIndex.url(), '/dashboard'],
+                    exact: true,
+                },
+            ],
+        },
+    ];
+
+    // Les liens d'équipe portent le projet courant : il ne change jamais sans le choix de la personne.
+    if (team) {
+        groups.push({
+            label: current?.team.name ?? 'Équipe',
+            items: [
+                {
+                    title: 'Projets',
+                    href: withProject(showTeam.url(team), project?.key),
+                    icon: FolderOpen,
+                    match: [showTeam.url(team)],
+                    exact: true,
+                },
+                {
+                    title: 'Membres',
+                    href: withProject(membersIndex.url(team), project?.key),
+                    icon: Users,
+                    match: [membersIndex.url(team)],
+                    exact: true,
+                },
+                {
+                    title: 'Rôles',
+                    href: withProject(teamRoles.url(team), project?.key),
+                    icon: ShieldCheck,
+                    match: [teamRoles.url(team)],
+                    exact: true,
+                },
+            ],
+        });
+    }
 
     if (project && team) {
         const args = { team, project: project.key };
-
-        items.push(
+        const items: Item[] = [
             {
                 title: 'Tableau',
                 href: board.url(args),
@@ -64,26 +109,13 @@ export function AppSidebar() {
                 match: [showProject.url(args)],
                 exact: true,
             },
-        );
-    }
-
-    items.push({
-        title: 'Projets',
-        href: projectsIndex.url(),
-        icon: FolderOpen,
-        match: [projectsIndex.url()],
-        exact: true,
-    });
-
-    if (project && team) {
-        const args = { team, project: project.key };
-
-        items.push({
-            title: 'Sprints',
-            href: sprintsIndex.url(args),
-            icon: Flag,
-            match: [sprintsIndex.url(args)],
-        });
+            {
+                title: 'Sprints',
+                href: sprintsIndex.url(args),
+                icon: Flag,
+                match: [sprintsIndex.url(args)],
+            },
+        ];
 
         // Les développeurs ne gèrent pas les étiquettes : le lien mènerait à un refus.
         if (current?.role?.value !== 'developer') {
@@ -94,30 +126,19 @@ export function AppSidebar() {
                 match: [settings.url(args)],
             });
         }
+
+        groups.push({ label: `Projet · ${project.key}`, items });
     }
 
-    if (team) {
-        items.push({
-            title: 'Membres',
-            href: showTeam.url(team),
-            icon: Users,
-            match: [showTeam.url(team)],
-            exact: true,
-        });
-        items.push({
-            title: 'Rôles',
-            href: teamRoles.url(team),
-            icon: ShieldCheck,
-            match: [teamRoles.url(team)],
-            exact: true,
-        });
-    }
-
-    items.push({
-        title: 'Profil',
-        href: editProfile.url(),
-        icon: User,
-        match: ['/settings'],
+    groups.push({
+        items: [
+            {
+                title: 'Profil',
+                href: editProfile.url(),
+                icon: User,
+                match: ['/settings'],
+            },
+        ],
     });
 
     const isActive = (item: Item) =>
@@ -125,12 +146,12 @@ export function AppSidebar() {
             item.exact ? path === prefix : path.startsWith(prefix),
         );
 
+    // Pas de préchargement : le menu dépend du projet choisi, une page préchargée pourrait en montrer un autre.
     return (
         <Sidebar collapsible="offcanvas" variant="sidebar">
             <div className="flex h-full flex-col gap-1 overflow-y-auto bg-sidebar px-3.5 py-5 text-sidebar-foreground">
                 <Link
                     href={teamsIndex.url()}
-                    prefetch
                     className="flex items-center gap-3 px-1 pb-4 text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
                 >
                     <AppLogo />
@@ -140,87 +161,76 @@ export function AppSidebar() {
                     aria-label="Navigation principale"
                     className="grid grid-cols-1 gap-1"
                 >
-                    {items.map((item) => {
-                        const active = isActive(item);
-
-                        return (
-                            <Link
-                                key={item.title}
-                                href={item.href}
-                                prefetch
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    'flex min-h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
-                                    active
-                                        ? 'bg-sidebar-accent text-white'
-                                        : 'hover:bg-sidebar-accent/60 hover:text-white',
-                                )}
-                            >
-                                <item.icon
-                                    aria-hidden="true"
-                                    className="size-[15px] shrink-0"
-                                />
-                                {item.title}
-                            </Link>
-                        );
-                    })}
-                </nav>
-
-                {nav && nav.projects.length > 0 && (
-                    <section aria-label="Projets" className="mt-5">
-                        <p className="px-3 pb-2 font-mono text-[10px] tracking-[0.14em] uppercase">
-                            Projets
-                        </p>
-                        <ul className="grid grid-cols-1 gap-0.5">
-                            {nav.projects.map((item) => {
-                                const isCurrent = item.key === project?.key;
-                                const args = {
-                                    team: item.team,
-                                    project: item.key,
-                                };
+                    {groups.map((group, index) => (
+                        <div
+                            key={group.label ?? index}
+                            className="grid grid-cols-1 gap-1"
+                        >
+                            {group.label && (
+                                <p className="truncate px-3 pt-3 pb-1 font-mono text-[10px] tracking-[0.14em] uppercase">
+                                    {group.label}
+                                </p>
+                            )}
+                            {group.items.map((item) => {
+                                const active = isActive(item);
 
                                 return (
-                                    <li key={item.id}>
-                                        <Link
-                                            href={board.url(args)}
-                                            prefetch
-                                            className={cn(
-                                                'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
-                                                isCurrent
-                                                    ? 'bg-sidebar-accent text-white'
-                                                    : 'hover:bg-sidebar-accent/60 hover:text-white',
-                                            )}
-                                        >
-                                            {isCurrent ? (
-                                                <span className="flex min-w-0 items-start gap-2">
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="mt-1.5 size-1.5 shrink-0 rounded-full bg-white"
-                                                    />
-                                                    <span className="min-w-0">
-                                                        <span className="block font-medium break-words">
-                                                            {item.name}
-                                                        </span>
-                                                        <span className="font-mono text-[10px] tracking-[0.1em] uppercase">
-                                                            {item.key}
-                                                        </span>
-                                                    </span>
-                                                </span>
-                                            ) : (
-                                                <>
-                                                    <span className="min-w-0 break-words">
-                                                        {item.name}
-                                                    </span>
-                                                    <span className="font-mono text-[11px]">
-                                                        {item.open_count}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </Link>
-                                    </li>
+                                    <Link
+                                        key={item.title}
+                                        href={item.href}
+                                        aria-current={
+                                            active ? 'page' : undefined
+                                        }
+                                        className={cn(
+                                            'flex min-h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
+                                            active
+                                                ? 'bg-sidebar-accent text-white'
+                                                : 'hover:bg-sidebar-accent/60 hover:text-white',
+                                        )}
+                                    >
+                                        <item.icon
+                                            aria-hidden="true"
+                                            className="size-[15px] shrink-0"
+                                        />
+                                        {item.title}
+                                    </Link>
                                 );
                             })}
-                        </ul>
+                        </div>
+                    ))}
+                </nav>
+
+                {project && team && (
+                    <section aria-label="Projet" className="mt-5">
+                        <p className="px-3 pb-2 font-mono text-[10px] tracking-[0.14em] uppercase">
+                            Projet
+                        </p>
+                        <Link
+                            href={board.url({ team, project: project.key })}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-sidebar-accent px-3 py-2 text-[13px] text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                        >
+                            <span className="flex min-w-0 items-start gap-2">
+                                <span
+                                    aria-hidden="true"
+                                    className="mt-1.5 size-1.5 shrink-0 rounded-full bg-white"
+                                />
+                                <span className="min-w-0">
+                                    <span className="block font-medium break-words">
+                                        {project.name}
+                                    </span>
+                                    <span className="font-mono text-[10px] tracking-[0.1em] uppercase">
+                                        {project.key}
+                                    </span>
+                                </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px]">
+                                {nav?.projects.find(
+                                    (item) =>
+                                        item.team === team &&
+                                        item.key === project.key,
+                                )?.open_count ?? 0}
+                            </span>
+                        </Link>
                     </section>
                 )}
 

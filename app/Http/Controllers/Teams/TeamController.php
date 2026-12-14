@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Teams;
 
 use App\Actions\Teams\CreateTeam;
 use App\Enums\TeamRole;
+use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\DeleteTeamRequest;
 use App\Http\Requests\Teams\StoreTeamRequest;
@@ -46,7 +47,39 @@ class TeamController extends Controller
         return to_route('teams.show', $team);
     }
 
+    /** Le « dossier » de l'équipe : ses projets, d'où l'on choisit celui dans lequel travailler. */
     public function show(Request $request, Team $team): Response
+    {
+        Gate::authorize('view', $team);
+
+        $membership = $team->memberships()->where('user_id', $request->user()->id)->first();
+        $isAdmin = $membership?->role === TeamRole::Admin;
+
+        return Inertia::render('teams/show', [
+            'team' => $team->only('name', 'slug'),
+            'role' => $membership?->role->label(),
+            'members_count' => $team->memberships()->count(),
+            'projects' => $team->projects()
+                ->withCount([
+                    'tickets',
+                    'tickets as done_count' => fn ($tickets) => $tickets->where('status', TicketStatus::Done->value),
+                ])
+                ->orderByRaw('archived_at is not null')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Project $project) => [
+                    'key' => $project->key,
+                    'name' => $project->name,
+                    'archived' => $project->isArchived(),
+                    'tickets_count' => (int) $project->getAttribute('tickets_count'),
+                    'done_count' => (int) $project->getAttribute('done_count'),
+                ])
+                ->values(),
+            'can' => ['manage' => $isAdmin],
+        ]);
+    }
+
+    public function members(Request $request, Team $team): Response
     {
         Gate::authorize('view', $team);
 
@@ -54,7 +87,7 @@ class TeamController extends Controller
         $memberships = $team->memberships()->with('user')->orderBy('id')->get();
         $adminCount = $memberships->where('role', TeamRole::Admin)->count();
 
-        return Inertia::render('teams/show', [
+        return Inertia::render('teams/members', [
             'team' => $team->only('name', 'slug'),
             'members' => $memberships
                 ->map(fn (Membership $membership) => [

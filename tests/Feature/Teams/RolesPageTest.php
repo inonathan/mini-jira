@@ -72,15 +72,15 @@ test('la page des membres signale le dernier administrateur et les invitations e
     Invitation::factory()->for($team)->create(['expires_at' => now()->subDay()]);
     Invitation::factory()->for($team)->create();
 
-    $this->actingAs($admin)->get(route('teams.show', $team))
+    $this->actingAs($admin)->get(route('teams.members.index', $team))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('teams/show')
+            ->component('teams/members')
             ->where('members.0.last_admin', true)
             ->where('members.2.last_admin', false)
             ->where('invitations', fn ($invitations) => collect($invitations)->pluck('expired')->sort()->values()->all() === [false, true]));
 
-    $this->actingAs($developer)->get(route('teams.show', $team))
+    $this->actingAs($developer)->get(route('teams.members.index', $team))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('invitations', []));
 });

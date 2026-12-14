@@ -35,6 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('teams', [TeamController::class, 'index'])->name('teams.index');
     Route::post('teams', [TeamController::class, 'store'])->middleware('throttle:10,1')->name('teams.store');
     Route::get('teams/{team}', [TeamController::class, 'show'])->name('teams.show');
+    Route::get('teams/{team}/members', [TeamController::class, 'members'])->name('teams.members.index');
     Route::patch('teams/{team}', [TeamController::class, 'update'])->name('teams.update');
     Route::delete('teams/{team}', [TeamController::class, 'destroy'])->name('teams.destroy');
     Route::get('teams/{team}/roles', [RoleController::class, 'show'])->name('teams.roles');

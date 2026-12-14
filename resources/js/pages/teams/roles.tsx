@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Check, Minus } from 'lucide-react';
 import MemberAvatar from '@/components/member-avatar';
 import PageHeader from '@/components/page-header';
+import TeamNav from '@/components/team-nav';
 import { cn } from '@/lib/utils';
 
 type RoleData = {
@@ -41,6 +42,8 @@ export default function TeamRoles({
                     title="Rôles et permissions"
                     description="Trois rôles, une seule règle : chacun voit les tickets de ses équipes et n’agit que dans le périmètre de son rôle."
                 />
+
+                <TeamNav team={team.slug} current="roles" />
 
                 <ul className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {roles.map((role) => (

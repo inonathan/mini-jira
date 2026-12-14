@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * Données du menu latéral et de la barre du haut : projets de la personne,
- * projet courant (ou le premier), sprint actif et rôle dans l'équipe.
+ * projet courant (celui que la personne a choisi), sprint actif et rôle dans l'équipe.
  */
 final class AppNavigation
 {
@@ -41,7 +41,6 @@ final class AppNavigation
 
         $projects = [];
         $roles = [];
-        $firstProject = null;
         /** @var array<int, Project> $byId */
         $byId = [];
 
@@ -49,7 +48,6 @@ final class AppNavigation
             $roles[$membership->team_id] = $membership->role;
 
             foreach ($membership->team->projects as $project) {
-                $firstProject ??= $project;
                 $byId[$project->id] = $project;
                 $projects[] = [
                     'id' => $project->id,
@@ -62,7 +60,7 @@ final class AppNavigation
             }
         }
 
-        $current = self::currentProject($request, $routeProject, $routeTeam, $byId, $firstProject);
+        $current = self::currentProject($request, $routeProject, $routeTeam, $byId);
 
         if (! $current instanceof Project) {
             return [
@@ -132,12 +130,15 @@ final class AppNavigation
     }
 
     /**
-     * Le projet choisi reste le projet courant sur les pages qui n'en ont pas
-     * dans l'URL (Projets, Membres, Rôles) : on le garde en session.
+     * Le projet courant ne change jamais sans que la personne l'ait choisi :
+     * 1. celui de l'URL ;
+     * 2. sinon celui que portent les liens du menu (?project=CLÉ) ;
+     * 3. sinon celui qu'elle a ouvert en dernier (session), s'il est dans l'équipe de la page.
+     * Aucun projet n'est jamais choisi à sa place : sans choix, le menu n'en montre pas.
      *
      * @param  array<int, Project>  $byId
      */
-    private static function currentProject(Request $request, mixed $routeProject, mixed $routeTeam, array $byId, ?Project $first): ?Project
+    private static function currentProject(Request $request, mixed $routeProject, mixed $routeTeam, array $byId): ?Project
     {
         $session = $request->hasSession() ? $request->session() : null;
 
@@ -147,16 +148,27 @@ final class AppNavigation
             return $routeProject;
         }
 
+        $asked = $request->query('project');
+
+        if ($routeTeam instanceof Team && is_string($asked) && $asked !== '') {
+            $fromLink = collect($byId)->first(fn (Project $project) => $project->team_id === $routeTeam->id
+                && strcasecmp($project->key, $asked) === 0);
+
+            if ($fromLink instanceof Project) {
+                $session?->put('nav.project_id', $fromLink->id);
+
+                return $fromLink;
+            }
+        }
+
         $remembered = $session?->get('nav.project_id');
         $candidate = is_int($remembered) ? ($byId[$remembered] ?? null) : null;
 
         if ($routeTeam instanceof Team && $candidate?->team_id !== $routeTeam->id) {
-            $inTeam = collect($byId)->first(fn (Project $project) => $project->team_id === $routeTeam->id);
-
-            return $inTeam ?? $candidate ?? $first;
+            return null;
         }
 
-        return $candidate ?? $first;
+        return $candidate;
     }
 
     /** @return array{value: string, label: string}|null */
