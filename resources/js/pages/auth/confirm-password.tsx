@@ -1,0 +1,65 @@
+import { Form, Head } from '@inertiajs/react';
+import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { store } from '@/routes/password/confirm';
+import {
+    index as confirmOptions,
+    store as confirmStore,
+} from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
+import PasskeyVerify from '@/components/passkey-verify';
+
+export default function ConfirmPassword() {
+    return (
+        <>
+            <Head title="Confirmation" />
+
+            <PasskeyVerify
+                routes={{
+                    options: confirmOptions(),
+                    submit: confirmStore(),
+                }}
+                label="Confirmer avec une clé d’accès"
+                loadingLabel="Confirmation…"
+                separator="Ou avec le mot de passe"
+            />
+
+            <Form {...store.form()} resetOnSuccess={['password']}>
+                {({ processing, errors }) => (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 gap-2">
+                            <Label htmlFor="password">Mot de passe</Label>
+                            <PasswordInput
+                                id="password"
+                                name="password"
+                                placeholder="Mot de passe"
+                                autoComplete="current-password"
+                                autoFocus
+                            />
+
+                            <InputError message={errors.password} />
+                        </div>
+
+                        <div className="flex items-center">
+                            <Button
+                                className="w-full"
+                                disabled={processing}
+                                data-test="confirm-password-button"
+                            >
+                                {processing && <Spinner />}
+                                Confirmer
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </Form>
+        </>
+    );
+}
+
+ConfirmPassword.layout = {
+    title: 'Confirmez votre mot de passe',
+    description: 'Zone protégée : confirmez votre mot de passe pour continuer.',
+};

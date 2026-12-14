@@ -1,0 +1,70 @@
+# Serveur de production (EC2). Les secrets sont dans le fichier .env du serveur, jamais dans le dépôt.
+# Déploiement : deploy/deploy.sh (appelé par GitHub Actions).
+name: mini-jira
+
+x-app: &app
+    image: ${IMAGE:-ghcr.io/changeme/mini-jira}:${IMAGE_TAG:-latest}
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+        redis:
+            condition: service_healthy
+
+services:
+    app:
+        <<: *app
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        environment:
+            SERVER_NAME: ${SERVER_NAME:-:80}
+        volumes:
+            # Certificats HTTPS conservés d'un déploiement à l'autre.
+            - caddy_data:/data
+            - caddy_config:/config
+
+    queue:
+        <<: *app
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                '--sleep=3',
+                '--tries=3',
+                '--max-time=3600',
+            ]
+        # Laisse le temps de finir l'envoi d'un courriel avant l'arrêt.
+        stop_grace_period: 60s
+
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        # Sessions, cache et file d'attente : protégés par mot de passe, jamais publiés hors du serveur.
+        command:
+            [
+                'redis-server',
+                '--requirepass',
+                '${REDIS_PASSWORD}',
+                '--appendonly',
+                'yes',
+            ]
+        volumes:
+            - redis:/data
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG',
+                ]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+        environment:
+            REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+volumes:
+    caddy_data:
+    caddy_config:
+    redis:

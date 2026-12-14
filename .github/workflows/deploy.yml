@@ -1,0 +1,73 @@
+name: Déploiement
+
+# Se déclenche seulement quand la CI a réussi sur main (ou à la main pour redéployer).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploiement
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Inactif tant que la variable DEPLOY_ENABLED n'est pas à « true » (Settings > Secrets and variables > Actions > Variables).
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Construire et publier l'image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+          echo "${TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build --target production -t "${IMAGE}:${SHA}" -t "${IMAGE}:latest" .
+          docker push "${IMAGE}:${SHA}"
+          docker push "${IMAGE}:latest"
+
+      - name: Déployer sur le serveur
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${SSH_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          # L'empreinte du serveur est vérifiée (known_hosts fourni en secret) : pas de « confiance au premier contact ».
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "${USER_NAME}@${HOST}" "/opt/minijira/deploy.sh '${IMAGE}' '${SHA}'"
+
+      - name: Vérifier que le site répond
+        env:
+          URL: ${{ vars.APP_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 10 "${URL}/up" > /dev/null; then
+              echo "✔ ${URL} répond"
+              exit 0
+            fi
+            echo "Pas encore prêt ($i/12)…"
+            sleep 10
+          done
+          echo "Le site ne répond pas après le déploiement." >&2
+          exit 1

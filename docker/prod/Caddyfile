@@ -1,0 +1,17 @@
+{
+	frankenphp
+	# Pas de console d'administration exposée.
+	admin off
+}
+
+# SERVER_NAME = nom de domaine (HTTPS automatique avec Let's Encrypt) ou ":80" (HTTP, sans domaine).
+{$SERVER_NAME::80} {
+	root * /app/public
+	encode zstd gzip
+
+	# Les fichiers de l'application ne sont jamais servis tels quels.
+	@hidden path /.* /storage/* /vendor/*
+	respond @hidden 404
+
+	php_server
+}
