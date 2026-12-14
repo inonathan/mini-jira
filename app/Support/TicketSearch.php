@@ -18,13 +18,21 @@ final class TicketSearch
 
     private const MAX_WORDS = 8;
 
+    /** Désactivé par les tests : un index FULLTEXT InnoDB ne voit pas les lignes d'une transaction non validée. */
+    private static bool $fullText = true;
+
+    public static function useFullText(bool $enabled): void
+    {
+        self::$fullText = $enabled;
+    }
+
     /**
      * @param  Builder<*>|Relation<*, *, *>  $query
      */
     public static function apply(Builder|Relation $query, string $term): void
     {
         $driver = $query->getModel()->getConnection()->getDriverName();
-        $boolean = in_array($driver, ['mysql', 'mariadb'], true) ? self::booleanQuery($term) : null;
+        $boolean = self::$fullText && in_array($driver, ['mysql', 'mariadb'], true) ? self::booleanQuery($term) : null;
 
         if ($boolean !== null) {
             $query->whereRaw('match(title) against (? in boolean mode)', [$boolean]);

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
 
 test('la commande de mesure refuse de tourner hors MySQL', function () {
     $this->artisan('perf:benchmark', ['--tickets' => 1000])
@@ -8,7 +9,7 @@ test('la commande de mesure refuse de tourner hors MySQL', function () {
         ->assertFailed();
 
     expect(Ticket::query()->count())->toBe(0);
-});
+})->skip(fn () => in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true), 'La commande tourne normalement sur MySQL (cas de la CI).');
 
 test('la recherche sans index FULLTEXT trouve les mots entiers et les morceaux de mots', function () {
     [$project, , , $developer] = projectWithRoles();
