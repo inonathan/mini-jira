@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Sprint;
 use App\Models\Team;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Données du menu latéral et de la barre du haut : projets de la personne,
@@ -60,15 +61,16 @@ final class AppNavigation
             }
         }
 
-        $current = self::currentProject($request, $routeProject, $routeTeam, $byId);
+        $contextTeam = self::contextTeam($request, $routeTeam, $memberships);
+        $current = self::currentProject($request, $routeProject, $contextTeam, $byId);
 
         if (! $current instanceof Project) {
             return [
                 'projects' => $projects,
-                'current' => $routeTeam instanceof Team ? [
-                    'team' => ['slug' => $routeTeam->slug, 'name' => $routeTeam->name],
+                'current' => $contextTeam instanceof Team ? [
+                    'team' => ['slug' => $contextTeam->slug, 'name' => $contextTeam->name],
                     'project' => null,
-                    'role' => self::role($roles[$routeTeam->id] ?? null),
+                    'role' => self::role($roles[$contextTeam->id] ?? null),
                     'can_create' => false,
                     'members' => [],
                 ] : null,
@@ -79,7 +81,7 @@ final class AppNavigation
         $membership = $memberships->firstWhere('team_id', $current->team_id);
         $team = $membership instanceof Membership
             ? $membership->team
-            : ($routeTeam instanceof Team ? $routeTeam : null);
+            : ($contextTeam instanceof Team ? $contextTeam : null);
         $role = $roles[$current->team_id] ?? null;
 
         $sprint = Sprint::query()
@@ -127,6 +129,30 @@ final class AppNavigation
                 'total' => (int) $sprint->tickets_count,
             ],
         ];
+    }
+
+    /**
+     * L'équipe où se trouve la personne : celle de l'adresse, sinon la dernière ouverte (session).
+     * Ainsi le Profil, qui n'a pas d'équipe dans son adresse, garde l'équipe où elle était.
+     *
+     * @param  Collection<int, Membership>  $memberships
+     */
+    private static function contextTeam(Request $request, mixed $routeTeam, Collection $memberships): ?Team
+    {
+        $session = $request->hasSession() ? $request->session() : null;
+
+        if ($routeTeam instanceof Team) {
+            if ($memberships->contains('team_id', $routeTeam->id)) {
+                $session?->put('nav.team_id', $routeTeam->id);
+            }
+
+            return $routeTeam;
+        }
+
+        $remembered = $session?->get('nav.team_id');
+        $membership = is_int($remembered) ? $memberships->firstWhere('team_id', $remembered) : null;
+
+        return $membership instanceof Membership ? $membership->team : null;
     }
 
     /**

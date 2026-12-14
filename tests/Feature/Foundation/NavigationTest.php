@@ -120,3 +120,21 @@ test('dans une autre équipe, le menu n’affiche aucun projet tant qu’il n’
 
     expect($nav['current']['project'])->toBeNull()->and($nav['current']['team']['slug'])->toBe($otherTeam->slug);
 });
+
+test('le profil garde l’équipe et le projet où se trouvait la personne', function () {
+    [$project, , $manager] = projectWithRoles();
+    $otherTeam = Team::factory()->create();
+    $otherTeam->addMember($manager, TeamRole::Developer);
+
+    $this->actingAs($manager)->get(projectRoute('teams.projects.board', $project))->assertOk();
+    $nav = navOf($this->get(route('profile.edit')));
+
+    expect($nav['current']['team']['slug'])->toBe(Team::query()->findOrFail($project->team_id)->slug)
+        ->and($nav['current']['project']['key'])->toBe($project->key);
+
+    $this->get(route('teams.show', $otherTeam))->assertOk();
+    $nav = navOf($this->get(route('profile.edit')));
+
+    expect($nav['current']['team']['slug'])->toBe($otherTeam->slug)
+        ->and($nav['current']['project'])->toBeNull();
+});
