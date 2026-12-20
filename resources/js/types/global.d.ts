@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             nav: NavData | null;
             sidebarOpen: boolean;
+            canRegister: boolean;
             [key: string]: unknown;
         };
     }

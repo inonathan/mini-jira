@@ -161,7 +161,8 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // REGISTRATION_ENABLED=false ferme l'inscription publique (la route /register disparaît).
+        ...(filter_var(env('REGISTRATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN) ? [Features::registration()] : []),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

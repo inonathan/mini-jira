@@ -13,7 +13,7 @@ type Props = {
 };
 
 export default function InvitationShow({ token, invitation, matches }: Props) {
-    const { auth, errors } = usePage().props;
+    const { auth, errors, canRegister } = usePage().props;
 
     setLayoutProps({
         title: invitation
@@ -53,13 +53,32 @@ export default function InvitationShow({ token, invitation, matches }: Props) {
 
                 {invitation && !auth.user && (
                     <>
-                        <Button asChild className="w-full">
-                            <Link href={register()}>Créer un compte</Link>
-                        </Button>
-                        <p className="text-sm text-muted-foreground">
-                            Vous avez déjà un compte ?{' '}
-                            <TextLink href={login()}>Se connecter</TextLink>
-                        </p>
+                        {canRegister ? (
+                            <>
+                                <Button asChild className="w-full">
+                                    <Link href={register()}>
+                                        Créer un compte
+                                    </Link>
+                                </Button>
+                                <p className="text-sm text-muted-foreground">
+                                    Vous avez déjà un compte ?{' '}
+                                    <TextLink href={login()}>
+                                        Se connecter
+                                    </TextLink>
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <Button asChild className="w-full">
+                                    <Link href={login()}>Se connecter</Link>
+                                </Button>
+                                <p className="text-sm text-muted-foreground">
+                                    Les inscriptions sont fermées :
+                                    connectez-vous avec un compte existant à
+                                    l’adresse invitée.
+                                </p>
+                            </>
+                        )}
                     </>
                 )}
 

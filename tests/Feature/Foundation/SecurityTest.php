@@ -21,6 +21,8 @@ test('en production la politique CSP et HSTS sont envoyées', function () {
         ->toContain("default-src 'self'")
         ->toContain("frame-ancestors 'none'")
         ->toContain("object-src 'none'")
+        ->toContain("'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='")
+        ->toContain("'sha256-iC2UiP4u9ZpZ8bDLE4YV3TQlALHa11ck4kZpcjusKjc='")
         ->and($response->headers->get('Strict-Transport-Security'))->toContain('max-age=');
 });
 

@@ -19,9 +19,11 @@ Chaque `push` sur `main` lance la CI ; si tout est vert, GitHub Actions construi
 
 ## 0. Avant de commencer
 
-- Compte AWS avec **MFA activé sur le compte racine**. Pour travailler, crée un utilisateur IAM (ou IAM Identity Center) et n'utilise plus le compte racine.
-- **Alerte de budget** : Billing → Budgets → budget mensuel de 10 $ avec courriel d'alerte. À faire avant de créer quoi que ce soit.
-- Région : `ca-central-1` (Montréal), la plus proche de toi. Garde la même partout.
+- Compte AWS avec **MFA activé**. Deux modes d'inscription existent depuis septembre 2026 :
+  - **Nouvelle expérience** (mode retenu ici) : connexion par Google, GitHub, Amazon ou Apple ; pas de compte racine ni de console IAM, le projet appartient à ton identité AWS Builder ID. Le MFA se gère sur `https://settings.aws.com` → « Manage security and sign-in » → Security → Register device (enregistre deux appareils).
+  - **Avancée** : compte racine classique (MFA obligatoire sur le compte racine, puis utilisateur IAM pour le travail courant).
+- **Alerte de budget** : Billing and Cost Management → Budgets → budget mensuel (40 $) avec alertes à 10 $ et 30 $ par courriel. Ne pas confondre avec « Billing Conductor » (autre service, non pris en charge). À faire avant de créer quoi que ce soit.
+- Région : dans la nouvelle expérience, elle est **imposée selon le pays de contact** (Canada : `us-east-2`, Ohio) et il n'y a pas de sélecteur. Dans une inscription avancée, `ca-central-1` (Montréal) convient. Ce guide utilise `us-east-2` : garde la même partout.
 - **Forfait du compte** (vérifié sur la documentation AWS en décembre 2026) : à l'inscription, un nouveau compte choisit entre le _forfait gratuit_ (jusqu'à 200 $ de crédits, **le compte se ferme au bout de 6 mois ou quand les crédits sont épuisés**, accès limité à certains services) et le _forfait payant_ (accès à tout, les crédits s'appliquent aux factures). EC2 `t3.small` et RDS `db.t4g.micro` (MySQL) sont admissibles au forfait gratuit. Si un service est refusé, le bouton « Upgrade plan » de la console passe au forfait payant sans perdre les crédits.
 - Ordre de grandeur du coût : environ 35 à 45 $ US par mois (EC2 `t3.small` + RDS `db.t4g.micro` + S3 + **adresse IPv4 publique : 0,005 $/h, soit environ 3,65 $/mois, facturée même quand elle est attachée à l'instance**), à vérifier avec la calculatrice AWS. Les crédits couvrent donc quelques mois. Pour une démonstration de portfolio, tu peux tout arrêter ou supprimer après.
 
@@ -29,10 +31,14 @@ Chaque `push` sur `main` lance la CI ; si tout est vert, GitHub Actions construi
 
 Dans EC2 → Security Groups, crée deux groupes dans le VPC par défaut :
 
-| Groupe   | Entrées autorisées                                                                           |
-| -------- | -------------------------------------------------------------------------------------------- |
-| `sg-web` | TCP 80 et 443 depuis `0.0.0.0/0` ; TCP 443 UDP (HTTP/3) ; **TCP 22 depuis ton IP seulement** |
-| `sg-db`  | TCP 3306 **depuis `sg-web` seulement** (pas d'adresse IP)                                    |
+| Groupe         | Entrées autorisées                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `minijira-web` | TCP 80 et 443 depuis `0.0.0.0/0` ; UDP 443 (HTTP/3) ; **TCP 22 depuis `0.0.0.0/0`, par clé SSH seulement**         |
+| `minijira-db`  | TCP 3306 **depuis `minijira-web` seulement** (pas d'adresse IP)                                                      |
+
+AWS interdit les noms de groupes commençant par `sg-` : d'où les noms `minijira-web` et `minijira-db`.
+
+Le port 22 est ouvert à tous parce que les exécuteurs GitHub Actions n'ont pas d'adresse IP fixe. Le risque est limité : aucun mot de passe SSH (authentification par clé uniquement), un utilisateur `deploy` dédié sans droits d'administration, et l'empreinte du serveur vérifiée à chaque déploiement.
 
 Ne jamais ouvrir 3306 ni 6379 à Internet. Redis n'est d'ailleurs pas publié hors de Docker.
 
@@ -42,7 +48,7 @@ RDS → Create database :
 
 - MySQL **8.4**, modèle « Free tier » ou « Dev/Test », `db.t4g.micro`, 20 Go gp3.
 - Identifiant maître : `admin` ; mot de passe long et aléatoire (gestionnaire de mots de passe).
-- **Public access : No**, groupe de sécurité `sg-db`.
+- **Public access : No**, groupe de sécurité `minijira-db`.
 - Chiffrement activé, sauvegardes automatiques 7 jours, **Deletion protection** activée.
 - Nom de base initial : `minijira`.
 
@@ -93,7 +99,7 @@ EC2 → Launch instance :
 
 - Ubuntu **24.04 LTS**, architecture **x86_64** (l'image est construite pour x86), `t3.small`, disque 30 Go gp3.
 - Paire de clés : crée une clé `minijira` et garde le `.pem` en sécurité.
-- Groupe de sécurité `sg-web`, profil d'instance IAM `minijira-ec2`.
+- Groupe de sécurité `minijira-web`, profil d'instance IAM `minijira-ec2`.
 - **Allocate Elastic IP** et associe-la à l'instance (l'adresse ne change plus au redémarrage).
 
 Les conteneurs doivent pouvoir joindre le service de métadonnées pour obtenir les droits du rôle. Ce réglage se fait **au lancement** de l'instance, dans la section **Advanced details** : _Metadata accessible_ = Enabled, _Metadata version_ = **V2 only (token required)**, _Metadata response hop limit_ = **2**. La console ne permet pas de changer le hop limit après coup (seulement la ligne de commande) : si tu l'oublies, utilise :
@@ -209,6 +215,10 @@ Settings → Environments → `production` : tu peux exiger une approbation manu
 - Invite une adresse : le courriel part (file d'attente + SES).
 - `docker compose -f compose.prod.yaml logs -f app queue` pour suivre les journaux.
 
+## 13 bis. Fermer l'inscription publique
+
+Par défaut, n'importe qui connaissant l'adresse peut créer un compte. Une fois ton compte créé, ajoute dans `/opt/minijira/.env` la ligne `REGISTRATION_ENABLED=false`, puis redémarre avec la version déjà déployée : `cd /opt/minijira && IMAGE=ghcr.io/<ton-compte>/mini-jira IMAGE_TAG=$(cat .deployed-tag) docker compose -f compose.prod.yaml up -d --force-recreate app queue`. La page `/register` disparaît (404) et les liens « Créer un compte » sont masqués. Les personnes invitées doivent alors déjà avoir un compte.
+
 ## 14. Exploitation
 
 - **Retour arrière** : `/opt/minijira/deploy.sh ghcr.io/<toi>/mini-jira <ancien-sha>` (les migrations déjà appliquées restent : écris-les de façon rétrocompatible, en ajoutant avant de retirer).
@@ -219,8 +229,9 @@ Settings → Environments → `production` : tu peux exiger une approbation manu
 
 ## Liste de contrôle sécurité
 
-- [ ] MFA sur le compte racine, compte racine inutilisé
-- [ ] Port 22 limité à ton IP ; RDS non public ; 3306 et 6379 fermés à Internet
+- [ ] MFA activé sur le compte AWS (deux appareils enregistrés)
+- [ ] Port 22 par clé SSH seulement (aucun mot de passe) ; RDS non public ; 3306 et 6379 fermés à Internet
+- [ ] Inscription publique fermée (`REGISTRATION_ENABLED=false`) avant de partager le lien
 - [ ] Bucket sans accès public, chiffré, versionné
 - [ ] Aucune clé AWS dans l'application (rôle IAM) ni dans GitHub
 - [ ] `APP_DEBUG=false`, cookies sécurisés, `TRUSTED_PROXIES` vide (aucun proxy devant l'application)

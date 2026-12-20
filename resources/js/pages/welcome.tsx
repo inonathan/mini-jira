@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
 
 export default function Welcome() {
-    const { auth } = usePage().props;
+    const { auth, canRegister } = usePage().props;
 
     return (
         <>
@@ -25,9 +25,13 @@ export default function Welcome() {
                             <Button asChild>
                                 <Link href={login()}>Se connecter</Link>
                             </Button>
-                            <Button asChild variant="secondary">
-                                <Link href={register()}>Créer un compte</Link>
-                            </Button>
+                            {canRegister && (
+                                <Button asChild variant="secondary">
+                                    <Link href={register()}>
+                                        Créer un compte
+                                    </Link>
+                                </Button>
+                            )}
                         </>
                     )}
                 </div>
