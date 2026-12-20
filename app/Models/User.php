@@ -27,6 +27,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property array<string, bool>|null $notification_preferences
+ * @property Carbon|null $demo_expires_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -50,6 +51,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'commented' => true,
         'status_changed' => false,
     ];
+
+    /** Compte temporaire créé par « Essayer la démo » : fictif, restreint et supprimé à l'expiration. */
+    public function isDemo(): bool
+    {
+        return $this->demo_expires_at !== null;
+    }
 
     /** La personne veut-elle ce courriel ? (type : une clé de NOTIFICATION_DEFAULTS) */
     public function wantsNotification(string $type): bool
@@ -87,6 +94,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'notification_preferences' => 'array',
+            'demo_expires_at' => 'datetime',
         ];
     }
 }

@@ -1,4 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
+import DemoButton from '@/components/demo-button';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
-    const { canRegister } = usePage().props;
+    const { canRegister, canTryDemo } = usePage().props;
 
     return (
         <>
@@ -109,6 +110,15 @@ export default function Login({ status, canResetPassword }: Props) {
                     </>
                 )}
             </Form>
+
+            {canTryDemo && (
+                <div className="mt-6 flex flex-col gap-3 border-t pt-6 text-center">
+                    <p className="text-sm text-muted-foreground">
+                        Vous évaluez le projet ? Aucun compte n’est nécessaire.
+                    </p>
+                    <DemoButton variant="outline" fullWidth />
+                </div>
+            )}
 
             {status && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">

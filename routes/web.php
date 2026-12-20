@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Comments\AttachmentController;
 use App\Http\Controllers\Comments\CommentController;
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\Projects\BoardController;
 use App\Http\Controllers\Projects\LabelController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -18,6 +19,8 @@ use App\Http\Controllers\Tickets\TicketStatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+Route::post('demo', [DemoController::class, 'start'])->middleware('throttle:demo')->name('demo.start');
 
 Route::get('invitations/{token}', [AcceptInvitationController::class, 'show'])
     ->middleware('throttle:30,1')

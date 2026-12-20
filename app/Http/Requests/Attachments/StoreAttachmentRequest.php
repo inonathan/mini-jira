@@ -4,6 +4,7 @@ namespace App\Http\Requests\Attachments;
 
 use App\Models\Attachment;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -39,6 +40,14 @@ class StoreAttachmentRequest extends FormRequest
 
             if ($ticket->attachments()->count() >= Attachment::MAX_PER_TICKET) {
                 $validator->errors()->add('file', 'Un ticket accepte au plus '.Attachment::MAX_PER_TICKET.' pièces jointes.');
+            }
+
+            // Le stockage est partagé : un visiteur de la démonstration ne peut en occuper qu'une petite part.
+            $user = $this->user();
+            $limit = (int) config('demo.max_attachments');
+
+            if ($user instanceof User && $user->isDemo() && Attachment::query()->where('user_id', $user->id)->count() >= $limit) {
+                $validator->errors()->add('file', "La démonstration accepte au plus {$limit} pièces jointes.");
             }
         }];
     }

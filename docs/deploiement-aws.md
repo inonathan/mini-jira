@@ -219,6 +219,21 @@ Settings → Environments → `production` : tu peux exiger une approbation manu
 
 Par défaut, n'importe qui connaissant l'adresse peut créer un compte. Une fois ton compte créé, ajoute dans `/opt/minijira/.env` la ligne `REGISTRATION_ENABLED=false`, puis redémarre avec la version déjà déployée : `cd /opt/minijira && IMAGE=ghcr.io/<ton-compte>/mini-jira IMAGE_TAG=$(cat .deployed-tag) docker compose -f compose.prod.yaml up -d --force-recreate app queue`. La page `/register` disparaît (404) et les liens « Créer un compte » sont masqués. Les personnes invitées doivent alors déjà avoir un compte.
 
+## 13 ter. Démonstration publique
+
+Le bouton « Essayer la démo » permet à une personne qui évalue le projet d'entrer sans compte. Chaque clic crée un espace temporaire : un compte administrateur, une équipe fictive avec trois collègues, un projet avec sprints, étiquettes, tickets et commentaires. Rien n'est partagé entre visiteurs.
+
+Garde-fous : les comptes de démonstration ne reçoivent aucun courriel, ne peuvent ni modifier leur profil et leur mot de passe, ni activer la double authentification, ni inviter de membres, et ne téléversent que 5 fichiers. Les espaces sont limités par adresse IP (5 par heure) et à 30 actifs en même temps, puis supprimés au bout de 4 heures avec leurs fichiers.
+
+Activation, dans cet ordre :
+
+1. Copier le fichier `compose.prod.yaml` mis à jour sur le serveur (il ajoute le service `scheduler`, qui exécute le nettoyage toutes les 10 minutes).
+2. Déployer : la migration ajoute la colonne `demo_expires_at`.
+3. Ajouter `DEMO_ENABLED=true` dans `/opt/minijira/.env`, puis redémarrer `app`, `queue` et `scheduler`.
+4. Vérifier avec `docker compose -f compose.prod.yaml logs scheduler` et `docker compose -f compose.prod.yaml exec app php artisan demo:purge`.
+
+Réglages facultatifs : `DEMO_LIFETIME_HOURS`, `DEMO_MAX_LIVE`, `DEMO_PER_HOUR`. Pour arrêter la démonstration, mettre `DEMO_ENABLED=false` : le bouton disparaît, et le nettoyage continue de supprimer les espaces restants.
+
 ## 14. Exploitation
 
 - **Retour arrière** : `/opt/minijira/deploy.sh ghcr.io/<toi>/mini-jira <ancien-sha>` (les migrations déjà appliquées restent : écris-les de façon rétrocompatible, en ajoutant avant de retirer).

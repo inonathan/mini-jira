@@ -26,7 +26,8 @@ abstract class TicketNotification extends Notification implements ShouldQueue
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        // Les comptes de démonstration sont fictifs : aucun courriel ne leur est destiné.
+        return $notifiable instanceof User && $notifiable->isDemo() ? [] : ['mail'];
     }
 
     /** Clé du choix de courriel (voir User::NOTIFICATION_DEFAULTS). */

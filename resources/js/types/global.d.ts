@@ -15,6 +15,8 @@ declare module '@inertiajs/core' {
             nav: NavData | null;
             sidebarOpen: boolean;
             canRegister: boolean;
+            canTryDemo: boolean;
+            demo: { expiresAt: string | null } | null;
             [key: string]: unknown;
         };
     }

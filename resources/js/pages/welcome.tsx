@@ -1,9 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import DemoButton from '@/components/demo-button';
 import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
 
 export default function Welcome() {
-    const { auth, canRegister } = usePage().props;
+    const { auth, canRegister, canTryDemo } = usePage().props;
 
     return (
         <>
@@ -22,7 +23,11 @@ export default function Welcome() {
                         </Button>
                     ) : (
                         <>
-                            <Button asChild>
+                            {canTryDemo && <DemoButton />}
+                            <Button
+                                asChild
+                                variant={canTryDemo ? 'secondary' : 'default'}
+                            >
                                 <Link href={login()}>Se connecter</Link>
                             </Button>
                             {canRegister && (
@@ -35,6 +40,12 @@ export default function Welcome() {
                         </>
                     )}
                 </div>
+                {canTryDemo && !auth.user && (
+                    <p className="max-w-md text-sm text-muted-foreground">
+                        Pas besoin de compte : la démo crée un espace temporaire
+                        avec des données d’exemple.
+                    </p>
+                )}
             </main>
         </>
     );

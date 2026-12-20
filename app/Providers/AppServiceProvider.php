@@ -56,5 +56,8 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perMinute(10)->by($request->ip())
             : Limit::none(),
         );
+
+        // Chaque clic sur « Essayer la démo » crée un compte, une équipe et des tickets : on limite par adresse IP.
+        RateLimiter::for('demo', fn (Request $request): Limit => Limit::perHour((int) config('demo.per_hour'))->by($request->ip()));
     }
 }

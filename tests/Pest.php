@@ -14,7 +14,7 @@ use App\Support\TicketSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature/Foundation', 'Feature/Teams', 'Feature/Tickets');
+pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature/Demo', 'Feature/Foundation', 'Feature/Teams', 'Feature/Tickets');
 
 // Les tests tournent dans une transaction : sur MySQL, l'index FULLTEXT n'y verrait pas les tickets créés.
 // On teste donc la recherche « contient » (LIKE) ; la construction de la requête FULLTEXT l'est dans Unit/TicketSearchTest.
