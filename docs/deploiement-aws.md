@@ -20,8 +20,8 @@ Chaque `push` sur `main` lance la CI ; si tout est vert, GitHub Actions construi
 ## 0. Avant de commencer
 
 - Compte AWS avec **MFA activé**. Deux modes d'inscription existent depuis septembre 2026 :
-  - **Nouvelle expérience** (mode retenu ici) : connexion par Google, GitHub, Amazon ou Apple ; pas de compte racine ni de console IAM, le projet appartient à ton identité AWS Builder ID. Le MFA se gère sur `https://settings.aws.com` → « Manage security and sign-in » → Security → Register device (enregistre deux appareils).
-  - **Avancée** : compte racine classique (MFA obligatoire sur le compte racine, puis utilisateur IAM pour le travail courant).
+    - **Nouvelle expérience** (mode retenu ici) : connexion par Google, GitHub, Amazon ou Apple ; pas de compte racine ni de console IAM, le projet appartient à ton identité AWS Builder ID. Le MFA se gère sur `https://settings.aws.com` → « Manage security and sign-in » → Security → Register device (enregistre deux appareils).
+    - **Avancée** : compte racine classique (MFA obligatoire sur le compte racine, puis utilisateur IAM pour le travail courant).
 - **Alerte de budget** : Billing and Cost Management → Budgets → budget mensuel (40 $) avec alertes à 10 $ et 30 $ par courriel. Ne pas confondre avec « Billing Conductor » (autre service, non pris en charge). À faire avant de créer quoi que ce soit.
 - Région : dans la nouvelle expérience, elle est **imposée selon le pays de contact** (Canada : `us-east-2`, Ohio) et il n'y a pas de sélecteur. Dans une inscription avancée, `ca-central-1` (Montréal) convient. Ce guide utilise `us-east-2` : garde la même partout.
 - **Forfait du compte** (vérifié sur la documentation AWS en décembre 2026) : à l'inscription, un nouveau compte choisit entre le _forfait gratuit_ (jusqu'à 200 $ de crédits, **le compte se ferme au bout de 6 mois ou quand les crédits sont épuisés**, accès limité à certains services) et le _forfait payant_ (accès à tout, les crédits s'appliquent aux factures). EC2 `t3.small` et RDS `db.t4g.micro` (MySQL) sont admissibles au forfait gratuit. Si un service est refusé, le bouton « Upgrade plan » de la console passe au forfait payant sans perdre les crédits.
@@ -31,10 +31,10 @@ Chaque `push` sur `main` lance la CI ; si tout est vert, GitHub Actions construi
 
 Dans EC2 → Security Groups, crée deux groupes dans le VPC par défaut :
 
-| Groupe         | Entrées autorisées                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `minijira-web` | TCP 80 et 443 depuis `0.0.0.0/0` ; UDP 443 (HTTP/3) ; **TCP 22 depuis `0.0.0.0/0`, par clé SSH seulement**         |
-| `minijira-db`  | TCP 3306 **depuis `minijira-web` seulement** (pas d'adresse IP)                                                      |
+| Groupe         | Entrées autorisées                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `minijira-web` | TCP 80 et 443 depuis `0.0.0.0/0` ; UDP 443 (HTTP/3) ; **TCP 22 depuis `0.0.0.0/0`, par clé SSH seulement** |
+| `minijira-db`  | TCP 3306 **depuis `minijira-web` seulement** (pas d'adresse IP)                                            |
 
 AWS interdit les noms de groupes commençant par `sg-` : d'où les noms `minijira-web` et `minijira-db`.
 
