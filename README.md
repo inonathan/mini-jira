@@ -11,6 +11,14 @@ Laravel 13, React 19 avec Inertia, MySQL 8.4, Redis, Docker.
 - Courriels, invitations et réglages du compte sont désactivés en mode démo ; 5 pièces jointes au plus ; 30 espaces simultanés et 5 créations par heure et par adresse IP.
 - L'inscription publique est fermée en production (`REGISTRATION_ENABLED=false`) ; la démo est la seule porte d'entrée.
 
+## Aperçu
+
+![Tableau Kanban du sprint](docs/captures/tableau-kanban.jpg)
+
+![Liste des tickets avec filtres](docs/captures/liste-filtres.jpg)
+
+![Fiche d'un ticket : propriétés, permissions, commentaires avec mention et historique](docs/captures/fiche-ticket.jpg)
+
 ## Architecture
 
 - **Application** : Laravel 13 (Fortify, politiques par équipe et rôle), React 19 + TypeScript servis par Inertia, Tailwind 4.
