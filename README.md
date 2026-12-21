@@ -3,6 +3,21 @@
 Gestion de projets et de tickets pour équipes de développement.
 Laravel 13, React 19 avec Inertia, MySQL 8.4, Redis, Docker.
 
+## Démo en ligne
+
+**<https://jira.makjesminijira.ca>** : le bouton « Essayer la démo » crée en un clic un espace temporaire, sans compte ni mot de passe. Chaque visiteur reçoit son propre jeu de données (équipe, projet, 3 sprints, 16 tickets, commentaires, 3 collègues) et y est administrateur : glisser des cartes sur le tableau, filtrer, commenter, mentionner, joindre des fichiers.
+
+- L'espace est supprimé automatiquement après 4 heures (`demo:purge`, planifié toutes les 10 minutes, fichiers S3 compris).
+- Courriels, invitations et réglages du compte sont désactivés en mode démo ; 5 pièces jointes au plus ; 30 espaces simultanés et 5 créations par heure et par adresse IP.
+- L'inscription publique est fermée en production (`REGISTRATION_ENABLED=false`) ; la démo est la seule porte d'entrée.
+
+## Architecture
+
+- **Application** : Laravel 13 (Fortify, politiques par équipe et rôle), React 19 + TypeScript servis par Inertia, Tailwind 4.
+- **Données** : MySQL 8.4 (RDS en production), Redis (cache, sessions, file d'attente), S3 pour les pièces jointes (rôle IAM, aucune clé dans l'application).
+- **Conteneurs** : une seule image FrankenPHP utilisée par trois services : `app` (HTTPS automatique), `queue` (courriels et tâches), `scheduler` (nettoyage des démos).
+- **Livraison** : GitHub Actions (format, lint, types, Vitest, PHPStan, Pest, audit des dépendances) puis image sur GHCR et déploiement SSH sur EC2.
+
 ## Démarrer
 
 Il faut seulement [Docker Desktop](https://www.docker.com/products/docker-desktop/).
@@ -132,7 +147,7 @@ Mesures sur 50 000 tickets (5 projets de 10 000), MySQL 8.4 dans Docker, médian
 
 ## Déploiement
 
-Production sur AWS : EC2 (Docker), RDS MySQL, S3 pour les pièces jointes et SES pour les courriels. Une seule image (`Dockerfile`, FrankenPHP) sert l'application en HTTPS automatique et exécute aussi la file d'attente. GitHub Actions construit l'image après une CI réussie, la publie sur GHCR et déploie en SSH (`.github/workflows/deploy.yml`, `deploy/deploy.sh`).
+Production sur AWS : EC2 (Docker), RDS MySQL, S3 pour les pièces jointes et SES pour les courriels. Une seule image (`Dockerfile`, FrankenPHP) sert l'application en HTTPS automatique, exécute la file d'attente et le planificateur (purge des démos). GitHub Actions construit l'image après une CI réussie, la publie sur GHCR et déploie en SSH (`.github/workflows/deploy.yml`, `deploy/deploy.sh`).
 
 Guide pas à pas : [docs/deploiement-aws.md](docs/deploiement-aws.md). Modèle des variables du serveur : `.env.production.example`.
 
