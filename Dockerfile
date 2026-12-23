@@ -6,7 +6,7 @@
 
 # ---------- Base commune : PHP 8.4 + extensions ----------
 FROM dunglas/frankenphp:1-php8.4-bookworm AS base
-RUN install-php-extensions pdo_mysql redis intl zip pcntl bcmath opcache
+RUN install-php-extensions pdo_mysql redis-6.3.0 intl zip pcntl bcmath opcache
 WORKDIR /app
 
 # ---------- Construction : dépendances PHP + assets front ----------
