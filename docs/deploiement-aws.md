@@ -178,14 +178,17 @@ Crée `/opt/minijira/.env` (propriétaire `deploy`, droits `600`) à partir de `
 4. Ajoute un enregistrement DNS `TXT` nommé `_dmarc` avec la valeur `v=DMARC1; p=none;` : il améliore la délivrabilité des courriels.
 5. **Permission d'envoi.** Sur certains comptes AWS, l'assistant de création des identifiants SMTP échoue à attacher la politique d'envoi : l'utilisateur IAM est alors créé avec 0 politique et les envois sont refusés. Dans ce cas, IAM → Politiques → Créer une politique → onglet JSON, avec une politique qui n'autorise que l'envoi :
 
-   ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [{ "Effect": "Allow", "Action": "ses:SendRawEmail", "Resource": "*" }]
-   }
-   ```
+    ```json
+    {
+        "Version": "2012-10-17",
+        "Statement": [
+            { "Effect": "Allow", "Action": "ses:SendRawEmail", "Resource": "*" }
+        ]
+    }
+    ```
 
-   Nomme-la `minijira-ses-envoi`, puis attache-la à l'utilisateur `ses-smtp-user…` (IAM → Utilisateurs → Autorisations → Ajouter des autorisations).
+    Nomme-la `minijira-ses-envoi`, puis attache-la à l'utilisateur `ses-smtp-user…` (IAM → Utilisateurs → Autorisations → Ajouter des autorisations).
+
 6. Dans `/opt/minijira/.env`, renseigne `MAIL_MAILER=smtp`, `MAIL_HOST=email-smtp.<région>.amazonaws.com`, `MAIL_PORT=587`, `MAIL_USERNAME` et `MAIL_PASSWORD`, puis recrée les conteneurs `app queue scheduler`. Teste en invitant une de tes adresses.
 
 ## 10. Accès à l'image (GHCR)
